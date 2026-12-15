@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐦 小鳥管道 · 跳跳樂</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0b2b3f, #1a4e6b);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+
+        .game-container {
+            background: #1e3a4e;
+            padding: 20px;
+            border-radius: 48px;
+            box-shadow: 0 25px 30px -8px rgba(0, 0, 0, 0.7), inset 0 -2px 5px rgba(255, 255, 255, 0.1);
+        }
+
+        canvas {
+            display: block;
+            width: 680px;
+            height: 460px;
+            border-radius: 28px;
+            box-shadow: inset 0 0 0 3px #9ac7db, 0 15px 20px -5px #02131b;
+            background: #b3e2f0;
+            cursor: pointer;
+            transition: filter 0.2s;
+        }
+
+        canvas:active {
+            filter: drop-shadow(0 0 6px #ffe484);
+        }
+
+        .info-panel {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 14px;
+            padding: 0 8px;
+            color: #edf8ff;
+            text-shadow: 2px 2px 0 #0a1e2b;
+            font-weight: 600;
+            font-size: 1.4rem;
+            letter-spacing: 1px;
+        }
+
+        .score-box {
+            background: #0e2b3a;
+            padding: 10px 28px;
+            border-radius: 60px;
+            box-shadow: inset 0 4px 6px rgba(0,0,0,0.6), 0 5px 0 #05212e;
+            color: #ffe484;
+            font-size: 1.8rem;
+            line-height: 1;
+            font-weight: 800;
+        }
+
+        .restart-btn {
+            background: #f7c35c;
+            border: none;
+            font-size: 1.3rem;
+            font-weight: bold;
+            padding: 10px 28px;
+            border-radius: 40px;
+            color: #1e2f3a;
+            box-shadow: 0 8px 0 #9b6b1f, 0 5px 15px rgba(0, 0, 0, 0.5);
+            cursor: pointer;
+            transition: all 0.08s ease;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .restart-btn:active {
+            transform: translateY(5px);
+            box-shadow: 0 3px 0 #9b6b1f, 0 5px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .hint {
+            margin-top: 8px;
+            text-align: center;
+            color: #bfd9e8;
+            font-weight: 500;
+            font-size: 1rem;
+            letter-spacing: 0.8px;
+            opacity: 0.9;
+        }
+
+        .hint kbd {
+            background: #05212e;
+            padding: 4px 10px;
+            border-radius: 30px;
+            font-weight: 700;
+            color: #ffe484;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <canvas id="gameCanvas" width="680" height="460"></canvas>
+    <div class="info-panel">
+        <div class="score-box">🏆 <span id="scoreDisplay">0</span></div>
+        <button class="restart-btn" id="restartButton">⟳ 重來</button>
+    </div>
+    <div class="hint">
+        <kbd>␣ 空白鍵</kbd> 或 <kbd>點擊畫面</kbd> 讓小鳥跳起來
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- 畫布 & 上下文 ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreSpan = document.getElementById('scoreDisplay');
+
+        // ---------- 固定尺寸參數 ----------
+        const CANVAS_W = 680, CANVAS_H = 460;
+
+        // ---------- 小鳥設定 ----------
+        const BIRD_RADIUS = 16;           // 圓形小鳥的半徑
+        const BIRD_X = 140;               // 固定水平位置 (管道左側)
+        const GRAVITY = 0.35;             // 每幀重力加速度
+        const JUMP_FORCE = -7.2;          // 跳躍瞬間速度
+        const BIRD_MAX_FALL_SPEED = 11;   // 最大下落速度(避免穿模)
+
+        // ---------- 管道設定 ----------
+        const PIPE_WIDTH = 72;            // 管道寬度
+        const PIPE_GAP = 118;             // 上下管道之間的缺口高度
+        const PIPE_SPEED = 2.6;           // 每幀向左移動速度
+        const MIN_PIPE_TOP = 70;          // 上方管道最小高度 (留天花板空間)
+        const MAX_PIPE_BOTTOM_OFFSET = 110; // 下方管道底部最大偏移 (確保不貼地)
+
+        // 管道生成相關
+        const PIPE_SPAWN_INTERVAL = 90;    // 每90幀生成一組新管道
+        const PIPE_INITIAL_X = CANVAS_W + 80; // 初始生成位置 (畫面右側外)
+
+        // ---------- 遊戲狀態 ----------
+        let gameActive = false;           // 是否正在遊戲中 (false 表示等待開始或已結束)
+        let score = 0;
+
+        // 小鳥的動態數據
+        let bird = {
+            y: CANVAS_H / 2,
+            vy: 0
+        };
+
+        // 管道陣列
+        let pipes = [];
+
+        // 計數器 (用於生成管道)
+        let frameCounter = 0;
+
+        // 最高分 (僅供本地樂趣，不強制存)
+        let highScore = 0;
+
+        // ---------- 輔助函數 ----------
+        function resetGame() {
+            // 重置小鳥
+            bird.y = CANVAS_H / 2;
+            bird.vy = 0;
+
+            // 清空管道
+            pipes = [];
+
+            // 重置分數 & 計數器
+            score = 0;
+            frameCounter = 0;
+            updateScoreDisplay();
+
+            // 讓遊戲處於活躍狀態 (開始飛行)
+            gameActive = true;
+
+            // 為了不讓第一組管道來得太突然，先預生成一個在右側較遠處
+            // 但為了公平，第一組管道延遲生成；或者立即生成一組但放在更遠的地方？
+            // 這裡我們用 frameCounter 控制，第一組管道將在生成間隔後出現，所以剛開始有足夠反應時間。
+            // 但還是預先塞一組在右邊界外，避免玩家一開始等太久？但我們想讓節奏自然，所以等frameCounter達到間隔再生成。
+            // 如果覺得太慢，可以加一組起始管道，但我們用簡單方式：在 reset 時，手動塞一組在較遠的右側。
+            // 為了友好，在第一幀立即加一組在右邊界外，這樣大約 2 秒後就會遇到第一個管道。
+            // 但為了與計數器配合，先不加。等下在 update 中當 frameCounter 第一次到達間隔時生成。
+            // 但萬一玩家開始後马上點擊，沒管道會有點空。加一組在初始位置吧，但不要跟生成計數器衝突。
+            // 更好的方式：reset 時就放一組起始管道，但為了不重複，frameCounter 設為 0，第一個管道由 update 生成。
+            // 但那樣第一個管道出現會晚一點。我們直接放一組初始管道在 x = CANVAS_W + 50，這樣開局不會太孤單。
+            // 注意：初始管道可能跟之後生成的衝突嗎？不會，因為計數器會繼續生成。但初始管道會先被移動，
+            // 當計數器達到 90 時，生成新管道在 x = CANVAS_W + 80，那時初始管道已經移動到左邊了，不會重疊。
+            // 所以我們放一個起始管道：
+            const initialPipeX = CANVAS_W + 40;
+            const initialGapY = randomGapY();
+            pipes.push({
+                x: initialPipeX,
+                gapY: initialGapY,
+                passed: false       // 是否已經被計分 (防止重複計分)
+            });
+
+            // 但為了防止初始管道太快到來，我們把它的 x 設得稍微遠一點 (上面設為 CANVAS_W+40 算合理)
+            // 同時為了防止初始管道被立即計分，passed 設為 false。
+
+            // 重置 frameCounter
+            frameCounter = 0;
+        }
+
+        // 生成一個隨機的缺口垂直位置 (gapY 是缺口中心Y座標)
+        function randomGapY() {
+            // 缺口範圍：上方管道至少要有 MIN_PIPE_TOP，下方管道底部不能太低
+            // 缺口中心Y 的範圍：
+            // 最小值：上方管道高度至少 MIN_PIPE_TOP，所以 gapY - PIPE_GAP/2 >= MIN_PIPE_TOP  => gapY >= MIN_PIPE_TOP + PIPE_GAP/2
+            // 最大值：下方管道底部不能超過某個界線，但我們用另一個方式：下方管道底部 = gapY + PIPE_GAP/2，希望不要超過 CANVAS_H - 80 (留地面空間)
+            // 但我們不畫地面，所以只需保證下方管道底部不太低，也不太高。
+            // 簡單起見，用 gapY 範圍 [MIN_PIPE_TOP + PIPE_GAP/2 + 10, CANVAS_H - PIPE_GAP/2 - 70]
+            const minGapY = MIN_PIPE_TOP + PIPE_GAP / 2 + 10;
+            const maxGapY = CANVAS_H - PIPE_GAP / 2 - 70;
+            // 確保 min <= max
+            if (minGapY >= maxGapY) return (minGapY + maxGapY) / 2; // 安全fallback
+            return Math.random() * (maxGapY - minGapY) + minGapY;
+        }
+
+        // 更新分數顯示
+        function updateScoreDisplay() {
+            scoreSpan.textContent = score;
+        }
+
+        // ---------- 碰撞檢測 (圓形 vs 矩形) ----------
+        function circleRectCollision(cx, cy, r, rectX, rectY, rectW, rectH) {
+            // 找到矩形上離圓心最近的點
+            const closestX = Math.max(rectX, Math.min(cx, rectX + rectW));
+            const closestY = Math.max(rectY, Math.min(cy, rectY + rectH));
+            const dx = cx - closestX;
+            const dy = cy - closestY;
+            return (dx * dx + dy * dy) <= r * r;
+        }
+
+        // ---------- 檢查小鳥是否碰到管道或邊界 ----------
+        function checkCollision() {
+            // 邊界碰撞 (上下)
+            if (bird.y - BIRD_RADIUS <= 0 || bird.y + BIRD_RADIUS >= CANVAS_H) {
+                return true; // 撞到天花板或地板
+            }
+
+            // 遍歷管道，檢測碰撞
+            for (let pipe of pipes) {
+                const pipeX = pipe.x;
+                const gapY = pipe.gapY;
+
+                // 上方管道: 從 y=0 到 y = gapY - PIPE_GAP/2
+                const topPipeBottom = gapY - PIPE_GAP / 2;
+                // 下方管道: 從 y = gapY + PIPE_GAP/2 到 y = CANVAS_H
+                const bottomPipeTop = gapY + PIPE_GAP / 2;
+
+                // 檢查上方管道 (矩形區域)
+                if (circleRectCollision(
+                    BIRD_X, bird.y, BIRD_RADIUS,
+                    pipeX, 0, PIPE_WIDTH, topPipeBottom
+                )) {
+                    return true;
+                }
+
+                // 檢查下方管道
+                if (circleRectCollision(
+                    BIRD_X, bird.y, BIRD_RADIUS,
+                    pipeX, bottomPipeTop, PIPE_WIDTH, CANVAS_H - bottomPipeTop
+                )) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // ---------- 更新遊戲邏輯 (每一幀) ----------
+        function updateGame() {
+            if (!gameActive) return;
+
+            // 1. 小鳥物理
+            bird.vy += GRAVITY;
+            if (bird.vy > BIRD_MAX_FALL_SPEED) bird.vy = BIRD_MAX_FALL_SPEED;
+            bird.y += bird.vy;
+
+            // 2. 管道移動 & 計分 & 移除
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                const pipe = pipes[i];
+                pipe.x -= PIPE_SPEED;
+
+                // 計分：當管道完全經過小鳥 (且尚未計分)
+                // 小鳥在 BIRD_X，管道右邊緣 x + PIPE_WIDTH < BIRD_X - BIRD_RADIUS 表示已通過
+                if (!pipe.passed && pipe.x + PIPE_WIDTH < BIRD_X - BIRD_RADIUS) {
+                    pipe.passed = true;
+                    score++;
+                    updateScoreDisplay();
+                    if (score > highScore) highScore = score; // 紀錄最高分(不顯示，但可保留)
+                }
+
+                // 移除已經完全離開畫面左側的管道 (x + PIPE_WIDTH < 0)
+                if (pipe.x + PIPE_WIDTH < 0) {
+                    pipes.splice(i, 1);
+                }
+            }
+
+            // 3. 生成新管道 (基於 frameCounter)
+            frameCounter++;
+            if (frameCounter >= PIPE_SPAWN_INTERVAL) {
+                frameCounter = 0;
+                // 生成一組新管道，放在畫面右側外
+                const newGapY = randomGapY();
+                pipes.push({
+                    x: PIPE_INITIAL_X,
+                    gapY: newGapY,
+                    passed: false
+                });
+            }
+
+            // 4. 碰撞檢測 (如果碰撞，遊戲結束)
+            if (checkCollision()) {
+                gameActive = false;
+                // 可選：播放一點視覺回饋
+                // 但 canvas 繪製時會顯示結束畫面
+            }
+        }
+
+        // ---------- 繪製 ----------
+        function draw() {
+            ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+            // ----- 背景天空 (柔和漸層) -----
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
+            skyGrad.addColorStop(0, '#9fd9f2');
+            skyGrad.addColorStop(0.7, '#d4f0ff');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+            // ----- 遠處雲朵 (裝飾) -----
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.beginPath();
+            ctx.arc(100, 70, 40, 0, Math.PI * 2);
+            ctx.arc(150, 50, 35, 0, Math.PI * 2);
+            ctx.arc(190, 70, 30, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(540, 120, 50, 0, Math.PI * 2);
+            ctx.arc(600, 100, 40, 0, Math.PI * 2);
+            ctx.arc(630, 130, 35, 0, Math.PI * 2);
+            ctx.fill();
+
+            // ----- 繪製管道 (上下為綠色，帶陰影) -----
+            for (let pipe of pipes) {
+                const pipeX = pipe.x;
+                const gapY = pipe.gapY;
+
+                const topPipeBottom = gapY - PIPE_GAP / 2;
+                const bottomPipeTop = gapY + PIPE_GAP / 2;
+
+                // 上方管道
+                ctx.fillStyle = '#3e9a4b';
+                ctx.shadowColor = '#1d4f26';
+                ctx.shadowBlur = 12;
+                ctx.shadowOffsetY = 4;
+                ctx.beginPath();
+                ctx.roundRect(pipeX, 0, PIPE_WIDTH, topPipeBottom, 8);
+                ctx.fill();
+
+                // 下方管道
+                ctx.beginPath();
+                ctx.roundRect(pipeX, bottomPipeTop, PIPE_WIDTH, CANVAS_H - bottomPipeTop, 8);
+                ctx.fill();
+
+                // 管道邊緣高光 (加點立體感)
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.strokeStyle = '#68b85c';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.roundRect(pipeX + 2, 2, PIPE_WIDTH - 4, topPipeBottom - 4, 6);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.roundRect(pipeX + 2, bottomPipeTop + 2, PIPE_WIDTH - 4, CANVAS_H - bottomPipeTop - 4, 6);
+                ctx.stroke();
+
+                // 管道口裝飾 (小橫條)
+                ctx.fillStyle = '#2b7a35';
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = '#0e3515';
+                // 上方管道底部邊緣
+                ctx.beginPath();
+                ctx.roundRect(pipeX - 6, topPipeBottom - 16, PIPE_WIDTH + 12, 20, 10);
+                ctx.fill();
+                // 下方管道頂部邊緣
+                ctx.beginPath();
+                ctx.roundRect(pipeX - 6, bottomPipeTop - 4, PIPE_WIDTH + 12, 20, 10);
+                ctx.fill();
+
+                // 重置陰影
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.shadowColor = 'transparent';
+            }
+
+            // ----- 繪製小鳥 (圓形、眼睛、翅膀) -----
+            // 小鳥身體
+            ctx.shadowBlur = 16;
+            ctx.shadowColor = 'rgba(0,0,0,0.3)';
+            ctx.shadowOffsetY = 4;
+            ctx.beginPath();
+            ctx.arc(BIRD_X, bird.y, BIRD_RADIUS, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffcf40';
+            ctx.fill();
+
+            // 肚皮亮色
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.arc(BIRD_X - 2, bird.y + 2, BIRD_RADIUS - 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffe484';
+            ctx.fill();
+
+            // 眼睛
+            ctx.shadowBlur = 6;
+            ctx.beginPath();
+            ctx.arc(BIRD_X + 6, bird.y - 5, 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(BIRD_X + 9, bird.y - 6, 2.8, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e2b3a';
+            ctx.fill();
+            // 眼睛高光
+            ctx.beginPath();
+            ctx.arc(BIRD_X + 7.5, bird.y - 7.5, 1.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#f0f8ff';
+            ctx.fill();
+
+            // 翅膀 (根據速度擺動)
+            const wingAngle = Math.sin(Date.now() / 100) * 0.3; // 輕微擺動
+            ctx.save();
+            ctx.translate(BIRD_X - 6, bird.y + 1);
+            ctx.rotate(wingAngle);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 10, 6, 0, 0, Math.PI * 2);
+            ctx.fillStyle = '#e6a020';
+            ctx.fill();
+            ctx.restore();
+
+            // 鳥嘴
+            ctx.beginPath();
+            ctx.moveTo(BIRD_X + 14, bird.y - 3);
+            ctx.lineTo(BIRD_X + 26, bird.y - 8);
+            ctx.lineTo(BIRD_X + 16, bird.y + 2);
+            ctx.closePath();
+            ctx.fillStyle = '#e05a2b';
+            ctx.fill();
+
+            // 重置陰影
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+            ctx.shadowColor = 'transparent';
+
+            // ----- 如果遊戲未激活 (等待或結束)，顯示覆蓋層文字 -----
+            if (!gameActive) {
+                ctx.fillStyle = 'rgba(0, 20, 30, 0.7)';
+                ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+                ctx.font = 'bold 42px "Segoe UI", Roboto, sans-serif';
+                ctx.fillStyle = '#ffe484';
+                ctx.shadowColor = '#1e3a4e';
+                ctx.shadowBlur = 16;
+                ctx.shadowOffsetY = 4;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                // 判斷是剛開始還是遊戲結束
+                if (score === 0 && pipes.length <= 1 && bird.y === CANVAS_H / 2) {
+                    // 初始狀態 (從未點擊)
+                    ctx.fillText('點擊 或 按空白鍵', CANVAS_W / 2, CANVAS_H / 2 - 30);
+                    ctx.font = 'bold 28px sans-serif';
+                    ctx.fillText('讓小鳥起飛', CANVAS_W / 2, CANVAS_H / 2 + 40);
+                } else {
+                    // 遊戲結束
+                    ctx.fillText('遊戲結束', CANVAS_W / 2, CANVAS_H / 2 - 40);
+                    ctx.font = 'bold 32px sans-serif';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(`得分: ${score}`, CANVAS_W / 2, CANVAS_H / 2 + 30);
+                    if (highScore > 0 && score === highScore) {
+                        ctx.font = 'bold 24px sans-serif';
+                        ctx.fillStyle = '#f7c35c';
+                        ctx.fillText('🏅 新紀錄！', CANVAS_W / 2, CANVAS_H / 2 + 90);
+                    }
+                }
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+            }
+        }
+
+        // 給 canvas 加上 roundRect 方法 (相容性)
+        if (!CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                if (w < 2 * r) r = w / 2;
+                if (h < 2 * r) r = h / 2;
+                this.moveTo(x + r, y);
+                this.lineTo(x + w - r, y);
+                this.quadraticCurveTo(x + w, y, x + w, y + r);
+                this.lineTo(x + w, y + h - r);
+                this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                this.lineTo(x + r, y + h);
+                this.quadraticCurveTo(x, y + h, x, y + h - r);
+                this.lineTo(x, y + r);
+                this.quadraticCurveTo(x, y, x + r, y);
+                this.closePath();
+                return this;
+            };
+        }
+
+        // ---------- 動畫循環 ----------
+        function gameLoop() {
+            updateGame();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ---------- 跳躍動作 ----------
+        function jump() {
+            if (!gameActive) {
+                // 如果遊戲未激活，點擊代表重新開始 (或從暫停中開始)
+                // 但為了防止誤觸，當遊戲結束時點擊先重置；但初始狀態也是未激活，我們想直接開始。
+                // 區分：如果得分為0且管道很少(<=1)，表示是初始狀態，則重置開始。
+                // 如果是遊戲結束(score>0 或管道多)，也重置開始。
+                // 但我們希望點擊重開按鈕才重開，而點擊canvas在結束時也直接重開？ 為了便捷，讓canvas點擊在非激活時也重置。
+                // 這樣玩家不用非得按按鈕。但按鈕有同樣功能。符合直覺。
+                resetGame();
+                // 重置後小鳥在中央，需要馬上給一個跳躍? 不，重置後不自動跳，讓玩家再點一次。
+                // 但用戶點擊了，可能希望立即起飛，所以可以重置後直接給一個小跳。
+                // 為了友善，我們重置後直接讓小鳥跳一下 (避免第一次點擊只重置不跳躍)。
+                // 但重置後 gameActive 為 true，所以直接在這裡設定速度？但 resetGame 裡已經設定 gameActive=true。
+                // 如果我們在 resetGame 後再呼叫 jump，會多餘。但在重置後，小鳥 vy=0，我們可以給一個初始跳躍。
+                // 不然玩家點擊後小鳥只是浮在空中，不太對。所以重置後立即給一個小跳。
+                // 但為了避免在遊戲進行中誤觸，只有在 !gameActive 時才重置+跳。
+                // 我們放在下面處理：
+                // 重新組織：如果 !gameActive，我們重置並給予一個跳躍脈衝。
+                resetGame();           // 重置所有狀態，gameActive 變成 true
+                bird.vy = JUMP_FORCE;  // 直接給跳躍速度
+                return;
+            }
+
+            // 正常遊戲中：給予跳躍速度
+            bird.vy = JUMP_FORCE;
+            // 限制一下上升速度不要太大(但JUMP_FORCE本來就是負值)
+        }
+
+        // ---------- 事件監聽 ----------
+        function handleKeyDown(e) {
+            if (e.code === 'Space') {
+                e.preventDefault();  // 防止頁面滾動
+                jump();
+            }
+        }
+
+        function handleCanvasClick(e) {
+            e.preventDefault();
+            jump();
+        }
+
+        // 重新開始按鈕 (重置並開始)
+        function restartGame() {
+            resetGame();
+            // 重置後小鳥 vy = 0，但為了讓玩家感覺馬上可以玩，不自動跳，等玩家點擊或按空白。
+            // 但為了不讓畫面停滯，玩家可以立即點擊。
+            // 這裡不自動跳，避免混淆。
+        }
+
+        // ---------- 初始化 & 啟動 ----------
+        function init() {
+            // 重置所有狀態，但 gameActive 初始為 false，所以 resetGame 會設為 true，我們需要初始狀態為未開始。
+            // 手動初始化而不是用 resetGame，因為 resetGame 會開始遊戲。
+            bird.y = CANVAS_H / 2;
+            bird.vy = 0;
+            pipes = [];
+            score = 0;
+            frameCounter = 0;
+            gameActive = false;      // 等待玩家第一次跳躍
+            updateScoreDisplay();
+
+            // 加上一個預設管道在右側，讓畫面不空曠 (但不影響遊戲，因為 gameActive=false 不會移動)
+            // 但為了好玩，我們也可以放一個靜態管道，但既然未開始，可以先不放。
+            // 為了美觀，放一個靜態管道在右邊，但不會動。
+            const previewGapY = randomGapY();
+            pipes.push({
+                x: CANVAS_W + 100,
+                gapY: previewGapY,
+                passed: false
+            });
+
+            // 事件監聽
+            window.addEventListener('keydown', handleKeyDown);
+            canvas.addEventListener('click', handleCanvasClick);
+
+            // 重新開始按鈕
+            document.getElementById('restartButton').addEventListener('click', (e) => {
+                e.stopPropagation();
+                resetGame();        // 重置並開始遊戲 (因為 resetGame 會設 gameActive=true)
+                // 重置後小鳥在中間，不自動跳，等待玩家操作。
+                // 但為了不讓玩家困惑，可以給一個小跳? 但 reset 後 gameActive=true，如果給跳躍會立即上升。
+                // 我認為重置後不自動跳比較合理，玩家可以立即點擊。
+                // 但因為按鈕點擊後遊戲已活躍，若玩家不點，小鳥就會下墜，所以玩家必須馬上點。
+                // 這樣也行，但可能對新手不友善。改為重置後也給一個跳躍脈衝讓小鳥起飛，避免直接墜落。
+                // 但這會讓重置後小鳥自動上升一下，也不錯。
+                // 為了手感統一，我們讓按鈕重置後也給一個跳躍。
+                // 但 resetGame 已經將 gameActive 設為 true，所以直接設定 vy。
+                bird.vy = JUMP_FORCE; // 立即給予一個跳躍脈衝
+            });
+
+            // 啟動動畫循環
+            gameLoop();
+        }
+
+        // 開始！
+        init();
+    })();
+</script>
+</body>
+</html>
