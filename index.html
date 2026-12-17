@@ -166,20 +166,23 @@
             if (bird.y < BIRD_RADIUS) bird.y = CANVAS_H / 2;
         }
 
-        // ---------- 小鳥參數 (已調慢墜落速度) ----------
+        // ---------- 小鳥參數 ----------
         const BIRD_RADIUS = 16;
         const BIRD_X = 140;
-        const GRAVITY = 0.32;          // 從 0.42 降到 0.32，下落更慢
+        const GRAVITY = 0.32;
         const JUMP_FORCE = -6.0;
-        const BIRD_MAX_FALL_SPEED = 7; // 從 10 降到 7，限制最大墜落速度
+        const BIRD_MAX_FALL_SPEED = 7;
 
         // ---------- 管道參數 ----------
         const PIPE_WIDTH = 72;
         const PIPE_GAP = 200;
-        const PIPE_SPEED = 1.4;
+        const PIPE_SPEED = 1.7;               // 中等速度（原本 1.4 太慢、2.6 太快）
         const MIN_PIPE_TOP = 60;
         const PIPE_SPAWN_INTERVAL = 140;
-        const PIPE_INITIAL_X_OFFSET = 80;
+        const PIPE_INITIAL_X_OFFSET = 80;     // 後續生成管道在畫面右側外
+
+        // 第一根管道直接出現在畫面內偏右，不用等它從外面飄進來
+        const PIPE_START_X_IN_VIEW = CANVAS_W - 120;
 
         // ---------- 遊戲狀態 ----------
         let gameActive = false;
@@ -193,7 +196,7 @@
         let jumpQueued = false;
         let highScore = 0;
 
-        // ---------- 最高分存取 (localStorage) ----------
+        // ---------- 最高分存取 ----------
         const HIGHSCORE_KEY = 'flappy_bird_highscore';
 
         function loadHighScore() {
@@ -225,6 +228,11 @@
             return CANVAS_W + PIPE_INITIAL_X_OFFSET;
         }
 
+        // 第一根管道的位置（畫面內）
+        function getFirstPipeX() {
+            return CANVAS_W - 120;
+        }
+
         function randomGapY() {
             const minGapY = MIN_PIPE_TOP + PIPE_GAP / 2 + 10;
             const maxGapY = CANVAS_H - PIPE_GAP / 2 - 70;
@@ -247,8 +255,9 @@
             updateScoreDisplay();
             gameActive = true;
 
+            // 第一根管道直接出現在畫面內，馬上就能看到
             pipes.push({
-                x: getPipeInitialX(),
+                x: getFirstPipeX(),
                 gapY: randomGapY(),
                 passed: false
             });
@@ -541,8 +550,9 @@
             gameActive = false;
             updateScoreDisplay();
 
+            // 預覽管道也直接放在畫面內
             pipes.push({
-                x: getPipeInitialX(),
+                x: getFirstPipeX(),
                 gapY: randomGapY(),
                 passed: false
             });
