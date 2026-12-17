@@ -5,105 +5,51 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🐦 小鳥管道 · 跳跳樂 (手感優化版)</title>
     <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-        }
-
+        * { box-sizing: border-box; user-select: none; }
         body {
-            margin: 0;
-            min-height: 100vh;
+            margin: 0; min-height: 100vh;
             background: linear-gradient(145deg, #0b2b3f, #1a4e6b);
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: flex; align-items: center; justify-content: center;
             font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
         }
-
         .game-container {
-            background: #1e3a4e;
-            padding: 20px;
-            border-radius: 48px;
-            box-shadow: 0 25px 30px -8px rgba(0, 0, 0, 0.7), inset 0 -2px 5px rgba(255, 255, 255, 0.1);
+            background: #1e3a4e; padding: 20px; border-radius: 48px;
+            box-shadow: 0 25px 30px -8px rgba(0,0,0,0.7), inset 0 -2px 5px rgba(255,255,255,0.1);
         }
-
         canvas {
-            display: block;
-            width: 680px;
-            height: 460px;
-            border-radius: 28px;
+            display: block; width: 680px; height: 460px; border-radius: 28px;
             box-shadow: inset 0 0 0 3px #9ac7db, 0 15px 20px -5px #02131b;
-            background: #b3e2f0;
-            cursor: pointer;
-            transition: filter 0.2s;
+            background: #b3e2f0; cursor: pointer; transition: filter 0.2s;
         }
-
-        canvas:active {
-            filter: drop-shadow(0 0 6px #ffe484);
-        }
-
+        canvas:active { filter: drop-shadow(0 0 6px #ffe484); }
         .info-panel {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-top: 14px;
-            padding: 0 8px;
-            color: #edf8ff;
-            text-shadow: 2px 2px 0 #0a1e2b;
-            font-weight: 600;
-            font-size: 1.4rem;
-            letter-spacing: 1px;
+            display: flex; align-items: center; justify-content: space-between;
+            margin-top: 14px; padding: 0 8px; color: #edf8ff;
+            text-shadow: 2px 2px 0 #0a1e2b; font-weight: 600; font-size: 1.4rem; letter-spacing: 1px;
         }
-
         .score-box {
-            background: #0e2b3a;
-            padding: 10px 28px;
-            border-radius: 60px;
+            background: #0e2b3a; padding: 10px 28px; border-radius: 60px;
             box-shadow: inset 0 4px 6px rgba(0,0,0,0.6), 0 5px 0 #05212e;
-            color: #ffe484;
-            font-size: 1.8rem;
-            line-height: 1;
-            font-weight: 800;
+            color: #ffe484; font-size: 1.8rem; line-height: 1; font-weight: 800;
         }
-
         .restart-btn {
-            background: #f7c35c;
-            border: none;
-            font-size: 1.3rem;
-            font-weight: bold;
-            padding: 10px 28px;
-            border-radius: 40px;
-            color: #1e2f3a;
-            box-shadow: 0 8px 0 #9b6b1f, 0 5px 15px rgba(0, 0, 0, 0.5);
-            cursor: pointer;
-            transition: all 0.08s ease;
-            letter-spacing: 0.5px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
+            background: #f7c35c; border: none; font-size: 1.3rem; font-weight: bold;
+            padding: 10px 28px; border-radius: 40px; color: #1e2f3a;
+            box-shadow: 0 8px 0 #9b6b1f, 0 5px 15px rgba(0,0,0,0.5);
+            cursor: pointer; transition: all 0.08s ease; letter-spacing: 0.5px;
+            display: flex; align-items: center; gap: 8px;
         }
-
         .restart-btn:active {
             transform: translateY(5px);
-            box-shadow: 0 3px 0 #9b6b1f, 0 5px 15px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 3px 0 #9b6b1f, 0 5px 15px rgba(0,0,0,0.5);
         }
-
         .hint {
-            margin-top: 8px;
-            text-align: center;
-            color: #bfd9e8;
-            font-weight: 500;
-            font-size: 1rem;
-            letter-spacing: 0.8px;
-            opacity: 0.9;
+            margin-top: 8px; text-align: center; color: #bfd9e8;
+            font-weight: 500; font-size: 1rem; letter-spacing: 0.8px; opacity: 0.9;
         }
-
         .hint kbd {
-            background: #05212e;
-            padding: 4px 10px;
-            border-radius: 30px;
-            font-weight: 700;
-            color: #ffe484;
+            background: #05212e; padding: 4px 10px; border-radius: 30px;
+            font-weight: 700; color: #ffe484;
         }
     </style>
 </head>
@@ -121,58 +67,41 @@
 
 <script>
     (function() {
-        // ---------- 畫布 & 上下文 ----------
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const scoreSpan = document.getElementById('scoreDisplay');
 
-        // ---------- 固定尺寸參數 ----------
         const CANVAS_W = 680, CANVAS_H = 460;
 
-        // ---------- 小鳥設定 (調整後：跳更低、重力更大) ----------
+        // 小鳥參數
         const BIRD_RADIUS = 16;
         const BIRD_X = 140;
-        const GRAVITY = 0.5;             // 加大重力
-        const JUMP_FORCE = -6.0;         // 減小跳躍力度 (上升約36px)
+        const GRAVITY = 0.5;
+        const JUMP_FORCE = -6.0;
         const BIRD_MAX_FALL_SPEED = 11;
 
-        // ---------- 管道設定 ----------
+        // 管道參數 (已調整：速度變慢、缺口變大、生成間隔拉長)
         const PIPE_WIDTH = 72;
-        const PIPE_GAP = 118;
-        const PIPE_SPEED = 2.6;
+        const PIPE_GAP = 160;              // 缺口加大 (原本 118)
+        const PIPE_SPEED = 1.8;            // 速度降低 (原本 2.6)
         const MIN_PIPE_TOP = 70;
         const MAX_PIPE_BOTTOM_OFFSET = 110;
 
-        // 管道生成相關
-        const PIPE_SPAWN_INTERVAL = 90;    // 每90個固定步長生成一組
+        const PIPE_SPAWN_INTERVAL = 110;   // 生成間隔拉長 (原本 90)
         const PIPE_INITIAL_X = CANVAS_W + 80;
 
-        // ---------- 遊戲狀態 ----------
+        // 遊戲狀態
         let gameActive = false;
         let score = 0;
-
-        // 小鳥動態
-        let bird = {
-            y: CANVAS_H / 2,
-            vy: 0
-        };
-
-        // 管道陣列
+        let bird = { y: CANVAS_H / 2, vy: 0 };
         let pipes = [];
-
-        // 固定時間步長相關
-        let frameCounter = 0;              // 每個固定步長+1
+        let frameCounter = 0;
         let lastTime = 0;
-        const FIXED_STEP = 1000 / 60;      // 60 FPS 步長 (毫秒)
+        const FIXED_STEP = 1000 / 60;
         let accumulator = 0;
-
-        // 跳躍緩衝旗標 (解決事件延遲)
         let jumpQueued = false;
-
-        // 最高分
         let highScore = 0;
 
-        // ---------- 輔助函數 ----------
         function resetGame() {
             bird.y = CANVAS_H / 2;
             bird.vy = 0;
@@ -184,14 +113,9 @@
             updateScoreDisplay();
             gameActive = true;
 
-            // 放一個起始管道，避免開局太空
             const initialPipeX = CANVAS_W + 40;
             const initialGapY = randomGapY();
-            pipes.push({
-                x: initialPipeX,
-                gapY: initialGapY,
-                passed: false
-            });
+            pipes.push({ x: initialPipeX, gapY: initialGapY, passed: false });
         }
 
         function randomGapY() {
@@ -205,7 +129,6 @@
             scoreSpan.textContent = score;
         }
 
-        // 圓形 vs 矩形碰撞
         function circleRectCollision(cx, cy, r, rectX, rectY, rectW, rectH) {
             const closestX = Math.max(rectX, Math.min(cx, rectX + rectW));
             const closestY = Math.max(rectY, Math.min(cy, rectY + rectH));
@@ -215,49 +138,30 @@
         }
 
         function checkCollision() {
-            if (bird.y - BIRD_RADIUS <= 0 || bird.y + BIRD_RADIUS >= CANVAS_H) {
-                return true;
-            }
-
+            if (bird.y - BIRD_RADIUS <= 0 || bird.y + BIRD_RADIUS >= CANVAS_H) return true;
             for (let pipe of pipes) {
                 const pipeX = pipe.x;
                 const gapY = pipe.gapY;
                 const topPipeBottom = gapY - PIPE_GAP / 2;
                 const bottomPipeTop = gapY + PIPE_GAP / 2;
-
-                if (circleRectCollision(
-                    BIRD_X, bird.y, BIRD_RADIUS,
-                    pipeX, 0, PIPE_WIDTH, topPipeBottom
-                )) {
-                    return true;
-                }
-
-                if (circleRectCollision(
-                    BIRD_X, bird.y, BIRD_RADIUS,
-                    pipeX, bottomPipeTop, PIPE_WIDTH, CANVAS_H - bottomPipeTop
-                )) {
-                    return true;
-                }
+                if (circleRectCollision(BIRD_X, bird.y, BIRD_RADIUS, pipeX, 0, PIPE_WIDTH, topPipeBottom)) return true;
+                if (circleRectCollision(BIRD_X, bird.y, BIRD_RADIUS, pipeX, bottomPipeTop, PIPE_WIDTH, CANVAS_H - bottomPipeTop)) return true;
             }
             return false;
         }
 
-        // ---------- 固定步長更新邏輯 ----------
         function updateGame() {
             if (!gameActive) return;
 
-            // 跳躍緩衝：在物理更新前處理
             if (jumpQueued) {
                 bird.vy = JUMP_FORCE;
                 jumpQueued = false;
             }
 
-            // 小鳥物理
             bird.vy += GRAVITY;
             if (bird.vy > BIRD_MAX_FALL_SPEED) bird.vy = BIRD_MAX_FALL_SPEED;
             bird.y += bird.vy;
 
-            // 管道移動 & 計分 & 移除
             for (let i = pipes.length - 1; i >= 0; i--) {
                 const pipe = pipes[i];
                 pipe.x -= PIPE_SPEED;
@@ -269,41 +173,27 @@
                     if (score > highScore) highScore = score;
                 }
 
-                if (pipe.x + PIPE_WIDTH < 0) {
-                    pipes.splice(i, 1);
-                }
+                if (pipe.x + PIPE_WIDTH < 0) pipes.splice(i, 1);
             }
 
-            // 生成新管道
             frameCounter++;
             if (frameCounter >= PIPE_SPAWN_INTERVAL) {
                 frameCounter = 0;
-                const newGapY = randomGapY();
-                pipes.push({
-                    x: PIPE_INITIAL_X,
-                    gapY: newGapY,
-                    passed: false
-                });
+                pipes.push({ x: PIPE_INITIAL_X, gapY: randomGapY(), passed: false });
             }
 
-            // 碰撞檢測
-            if (checkCollision()) {
-                gameActive = false;
-            }
+            if (checkCollision()) gameActive = false;
         }
 
-        // ---------- 繪製 ----------
         function draw() {
             ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-            // 天空漸層
             const skyGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
             skyGrad.addColorStop(0, '#9fd9f2');
             skyGrad.addColorStop(0.7, '#d4f0ff');
             ctx.fillStyle = skyGrad;
             ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-            // 雲朵
             ctx.fillStyle = 'rgba(255,255,255,0.7)';
             ctx.beginPath();
             ctx.arc(100, 70, 40, 0, Math.PI * 2);
@@ -316,11 +206,9 @@
             ctx.arc(630, 130, 35, 0, Math.PI * 2);
             ctx.fill();
 
-            // 管道
             for (let pipe of pipes) {
                 const pipeX = pipe.x;
                 const gapY = pipe.gapY;
-
                 const topPipeBottom = gapY - PIPE_GAP / 2;
                 const bottomPipeTop = gapY + PIPE_GAP / 2;
 
@@ -331,7 +219,6 @@
                 ctx.beginPath();
                 ctx.roundRect(pipeX, 0, PIPE_WIDTH, topPipeBottom, 8);
                 ctx.fill();
-
                 ctx.beginPath();
                 ctx.roundRect(pipeX, bottomPipeTop, PIPE_WIDTH, CANVAS_H - bottomPipeTop, 8);
                 ctx.fill();
@@ -377,7 +264,6 @@
             ctx.fillStyle = '#ffe484';
             ctx.fill();
 
-            // 眼睛
             ctx.shadowBlur = 6;
             ctx.beginPath();
             ctx.arc(BIRD_X + 6, bird.y - 5, 5, 0, Math.PI * 2);
@@ -392,7 +278,6 @@
             ctx.fillStyle = '#f0f8ff';
             ctx.fill();
 
-            // 翅膀
             const wingAngle = Math.sin(Date.now() / 100) * 0.3;
             ctx.save();
             ctx.translate(BIRD_X - 6, bird.y + 1);
@@ -403,7 +288,6 @@
             ctx.fill();
             ctx.restore();
 
-            // 鳥嘴
             ctx.beginPath();
             ctx.moveTo(BIRD_X + 14, bird.y - 3);
             ctx.lineTo(BIRD_X + 26, bird.y - 8);
@@ -416,7 +300,6 @@
             ctx.shadowOffsetY = 0;
             ctx.shadowColor = 'transparent';
 
-            // 未激活覆蓋層
             if (!gameActive) {
                 ctx.fillStyle = 'rgba(0, 20, 30, 0.7)';
                 ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -449,7 +332,6 @@
             }
         }
 
-        // roundRect 相容性
         if (!CanvasRenderingContext2D.prototype.roundRect) {
             CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
                 if (w < 2 * r) r = w / 2;
@@ -468,18 +350,13 @@
             };
         }
 
-        // ---------- 動畫循環 (固定步長) ----------
         function gameLoop(timestamp) {
             if (!lastTime) lastTime = timestamp;
             let delta = timestamp - lastTime;
             lastTime = timestamp;
-
-            // 防止切換分頁後 delta 過大
             if (delta > 100) delta = 100;
 
             accumulator += delta;
-
-            // 以固定步長更新物理，最多執行 5 次
             let steps = 0;
             while (accumulator >= FIXED_STEP && steps < 5) {
                 updateGame();
@@ -491,7 +368,6 @@
             requestAnimationFrame(gameLoop);
         }
 
-        // ---------- 跳躍動作 (使用旗標緩衝) ----------
         function jump() {
             if (!gameActive) {
                 resetGame();
@@ -501,7 +377,6 @@
             jumpQueued = true;
         }
 
-        // ---------- 事件監聽 ----------
         function handleKeyDown(e) {
             if (e.code === 'Space') {
                 e.preventDefault();
@@ -516,10 +391,9 @@
 
         function restartGame() {
             resetGame();
-            bird.vy = JUMP_FORCE;  // 重置後給一個初始跳躍，避免直接下墜
+            bird.vy = JUMP_FORCE;
         }
 
-        // ---------- 初始化 ----------
         function init() {
             bird.y = CANVAS_H / 2;
             bird.vy = 0;
@@ -531,13 +405,8 @@
             gameActive = false;
             updateScoreDisplay();
 
-            // 預覽管道
             const previewGapY = randomGapY();
-            pipes.push({
-                x: CANVAS_W + 100,
-                gapY: previewGapY,
-                passed: false
-            });
+            pipes.push({ x: CANVAS_W + 100, gapY: previewGapY, passed: false });
 
             window.addEventListener('keydown', handleKeyDown);
             canvas.addEventListener('click', handleCanvasClick);
@@ -547,7 +416,6 @@
                 restartGame();
             });
 
-            // 啟動動畫循環
             requestAnimationFrame(gameLoop);
         }
 
