@@ -29,18 +29,24 @@
             cursor: pointer;
         }
 
-        /* 浮動資訊面板，不佔遊戲空間 */
         .hud {
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             justify-content: space-between;
             padding: 16px 24px;
-            pointer-events: none;   /* 讓點擊穿透到 canvas */
+            pointer-events: none;
             z-index: 10;
+        }
+
+        .score-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
         }
 
         .score-box {
@@ -55,10 +61,26 @@
             letter-spacing: 1px;
             text-shadow: 2px 2px 0 #0a1e2b;
             pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .highscore-box {
+            background: rgba(14, 43, 58, 0.7);
+            padding: 8px 22px;
+            border-radius: 60px;
+            box-shadow: inset 0 3px 5px rgba(0,0,0,0.5), 0 4px 0 #05212e;
+            color: #a8e6ff;
+            font-size: 1.2rem;
+            line-height: 1;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-shadow: 2px 2px 0 #0a1e2b;
+            pointer-events: none;
+            white-space: nowrap;
         }
 
         .restart-btn {
-            pointer-events: auto;   /* 按鈕本身可點擊 */
+            pointer-events: auto;
             background: #f7c35c;
             border: none;
             font-size: 1.2rem;
@@ -109,7 +131,10 @@
 <canvas id="gameCanvas"></canvas>
 
 <div class="hud">
-    <div class="score-box">🏆 <span id="scoreDisplay">0</span></div>
+    <div class="score-group">
+        <div class="score-box">🏆 <span id="scoreDisplay">0</span></div>
+        <div class="highscore-box">👑 最高 <span id="highScoreDisplay">0</span></div>
+    </div>
     <button class="restart-btn" id="restartButton">⟳ 重來</button>
 </div>
 
@@ -122,6 +147,7 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const scoreSpan = document.getElementById('scoreDisplay');
+        const highScoreSpan = document.getElementById('highScoreDisplay');
 
         // ---------- 動態尺寸 (全螢幕自適應) ----------
         let CANVAS_W = 0, CANVAS_H = 0;
@@ -136,25 +162,24 @@
             canvas.style.height = CANVAS_H + 'px';
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            // 尺寸變化時，確保小鳥不會卡在邊界外
             if (bird.y > CANVAS_H - BIRD_RADIUS) bird.y = CANVAS_H / 2;
             if (bird.y < BIRD_RADIUS) bird.y = CANVAS_H / 2;
         }
 
-        // ---------- 小鳥參數 (已調低難度) ----------
+        // ---------- 小鳥參數 (已調慢墜落速度) ----------
         const BIRD_RADIUS = 16;
-        const BIRD_X = 140;          // 固定水平位置（左側）
-        const GRAVITY = 0.42;        // 從 0.5 降到 0.42，下落更慢
+        const BIRD_X = 140;
+        const GRAVITY = 0.32;          // 從 0.42 降到 0.32，下落更慢
         const JUMP_FORCE = -6.0;
-        const BIRD_MAX_FALL_SPEED = 10;
+        const BIRD_MAX_FALL_SPEED = 7; // 從 10 降到 7，限制最大墜落速度
 
-        // ---------- 管道參數 (已調低難度) ----------
+        // ---------- 管道參數 ----------
         const PIPE_WIDTH = 72;
-        const PIPE_GAP = 200;        // 從 160 加大到 200，缺口更寬
-        const PIPE_SPEED = 1.4;      // 從 1.8 降到 1.4，管道更慢
+        const PIPE_GAP = 200;
+        const PIPE_SPEED = 1.4;
         const MIN_PIPE_TOP = 60;
-        const PIPE_SPAWN_INTERVAL = 140;  // 從 110 拉長到 140，間距更大
-        const PIPE_INITIAL_X_OFFSET = 80; // 生成位置在畫面右側外
+        const PIPE_SPAWN_INTERVAL = 140;
+        const PIPE_INITIAL_X_OFFSET = 80;
 
         // ---------- 遊戲狀態 ----------
         let gameActive = false;
@@ -168,11 +193,38 @@
         let jumpQueued = false;
         let highScore = 0;
 
+        // ---------- 最高分存取 (localStorage) ----------
+        const HIGHSCORE_KEY = 'flappy_bird_highscore';
+
+        function loadHighScore() {
+            try {
+                const saved = localStorage.getItem(HIGHSCORE_KEY);
+                if (saved !== null) {
+                    const parsed = parseInt(saved, 10);
+                    if (!isNaN(parsed) && parsed >= 0) highScore = parsed;
+                }
+            } catch (e) {}
+            highScoreSpan.textContent = highScore;
+        }
+
+        function saveHighScore() {
+            try {
+                localStorage.setItem(HIGHSCORE_KEY, String(highScore));
+            } catch (e) {}
+        }
+
+        function updateHighScoreIfNeeded() {
+            if (score > highScore) {
+                highScore = score;
+                highScoreSpan.textContent = highScore;
+                saveHighScore();
+            }
+        }
+
         function getPipeInitialX() {
             return CANVAS_W + PIPE_INITIAL_X_OFFSET;
         }
 
-        // 隨機缺口中心 Y（根據目前畫布高度動態計算）
         function randomGapY() {
             const minGapY = MIN_PIPE_TOP + PIPE_GAP / 2 + 10;
             const maxGapY = CANVAS_H - PIPE_GAP / 2 - 70;
@@ -195,7 +247,6 @@
             updateScoreDisplay();
             gameActive = true;
 
-            // 起始管道放在畫面右側外
             pipes.push({
                 x: getPipeInitialX(),
                 gapY: randomGapY(),
@@ -246,7 +297,7 @@
                     pipe.passed = true;
                     score++;
                     updateScoreDisplay();
-                    if (score > highScore) highScore = score;
+                    updateHighScoreIfNeeded();
                 }
 
                 if (pipe.x + PIPE_WIDTH < 0) pipes.splice(i, 1);
@@ -266,14 +317,12 @@
         }
 
         function draw() {
-            // 背景天空
             const skyGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
             skyGrad.addColorStop(0, '#9fd9f2');
             skyGrad.addColorStop(0.7, '#d4f0ff');
             ctx.fillStyle = skyGrad;
             ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-            // 雲朵（依畫面比例排列）
             const cloudBaseY = CANVAS_H * 0.12;
             ctx.fillStyle = 'rgba(255,255,255,0.7)';
             ctx.beginPath();
@@ -287,7 +336,6 @@
             ctx.arc(CANVAS_W * 0.91, cloudBaseY + 70, 35, 0, Math.PI * 2);
             ctx.fill();
 
-            // 管道
             for (let pipe of pipes) {
                 const pipeX = pipe.x;
                 const gapY = pipe.gapY;
@@ -382,7 +430,6 @@
             ctx.shadowOffsetY = 0;
             ctx.shadowColor = 'transparent';
 
-            // 未激活覆蓋層
             if (!gameActive) {
                 ctx.fillStyle = 'rgba(0, 20, 30, 0.7)';
                 ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
@@ -404,10 +451,13 @@
                     ctx.font = 'bold 32px sans-serif';
                     ctx.fillStyle = '#ffffff';
                     ctx.fillText(`得分: ${score}`, CANVAS_W / 2, CANVAS_H / 2 + 30);
-                    if (highScore > 0 && score === highScore) {
+                    ctx.font = 'bold 26px sans-serif';
+                    ctx.fillStyle = '#a8e6ff';
+                    ctx.fillText(`最高分: ${highScore}`, CANVAS_W / 2, CANVAS_H / 2 + 80);
+                    if (score > 0 && score === highScore) {
                         ctx.font = 'bold 24px sans-serif';
                         ctx.fillStyle = '#f7c35c';
-                        ctx.fillText('🏅 新紀錄！', CANVAS_W / 2, CANVAS_H / 2 + 90);
+                        ctx.fillText('🏅 新紀錄！', CANVAS_W / 2, CANVAS_H / 2 + 130);
                     }
                 }
                 ctx.shadowBlur = 0;
@@ -479,6 +529,8 @@
 
         function init() {
             resizeCanvas();
+            loadHighScore();
+
             bird.y = CANVAS_H / 2;
             bird.vy = 0;
             pipes = [];
@@ -489,7 +541,6 @@
             gameActive = false;
             updateScoreDisplay();
 
-            // 預覽管道
             pipes.push({
                 x: getPipeInitialX(),
                 gapY: randomGapY(),
@@ -500,7 +551,6 @@
             canvas.addEventListener('click', handleCanvasClick);
             window.addEventListener('resize', () => {
                 resizeCanvas();
-                // 尺寸變化後，管道位置可能超出，但無妨，讓它們自然移動
             });
 
             document.getElementById('restartButton').addEventListener('click', (e) => {
