@@ -149,7 +149,7 @@
         const scoreSpan = document.getElementById('scoreDisplay');
         const highScoreSpan = document.getElementById('highScoreDisplay');
 
-        // ---------- 動態尺寸 (全螢幕自適應) ----------
+        // ---------- 動態尺寸 ----------
         let CANVAS_W = 0, CANVAS_H = 0;
 
         function resizeCanvas() {
@@ -166,23 +166,21 @@
             if (bird.y < BIRD_RADIUS) bird.y = CANVAS_H / 2;
         }
 
-        // ---------- 小鳥參數 ----------
+        // ---------- 小鳥參數（跳躍更俐落） ----------
         const BIRD_RADIUS = 16;
         const BIRD_X = 140;
-        const GRAVITY = 0.32;
-        const JUMP_FORCE = -6.0;
+        const GRAVITY = 0.48;          // 重力加大，跳躍時間縮短
+        const JUMP_FORCE = -6.2;       // 上升高度適中
         const BIRD_MAX_FALL_SPEED = 7;
 
         // ---------- 管道參數 ----------
         const PIPE_WIDTH = 72;
         const PIPE_GAP = 200;
-        const PIPE_SPEED = 1.7;
+        const PIPE_SPEED = 1.7;               // 中等速度
         const MIN_PIPE_TOP = 60;
-        const PIPE_SPAWN_INTERVAL = 140;
+        const PIPE_SPAWN_INTERVAL = 100;      // 間距適中（約 170px）
         const PIPE_INITIAL_X_OFFSET = 80;
-
-        // 第一根管道直接放在小鳥前方 200px 處，不再根據螢幕寬度飄到很遠
-        const FIRST_PIPE_DISTANCE = 200;
+        const FIRST_PIPE_DISTANCE = 200;      // 第一根管道在小鳥前方固定 200px
 
         // ---------- 遊戲狀態 ----------
         let gameActive = false;
@@ -224,12 +222,10 @@
             }
         }
 
-        // 後續生成的管道（畫面右側外）
         function getPipeInitialX() {
             return CANVAS_W + PIPE_INITIAL_X_OFFSET;
         }
 
-        // 第一根管道的位置：固定在小鳥前方，跟螢幕寬度無關
         function getFirstPipeX() {
             return BIRD_X + FIRST_PIPE_DISTANCE;
         }
@@ -256,7 +252,6 @@
             updateScoreDisplay();
             gameActive = true;
 
-            // 第一根管道就在小鳥前方 200px
             pipes.push({
                 x: getFirstPipeX(),
                 gapY: randomGapY(),
@@ -551,7 +546,6 @@
             gameActive = false;
             updateScoreDisplay();
 
-            // 預覽管道也放在小鳥前方固定距離
             pipes.push({
                 x: getFirstPipeX(),
                 gapY: randomGapY(),
