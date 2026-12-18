@@ -111,10 +111,9 @@
         const PIPE_GAP = 200;
         const PIPE_SPEED = 1.7;
         const MIN_PIPE_TOP = 60;
-        const PIPE_SPAWN_INTERVAL = 100;
+        const PIPE_SPAWN_INTERVAL = 110;   // 後續間距適中
         const PIPE_INITIAL_X_OFFSET = 80;
         const FIRST_PIPE_DISTANCE = 200;
-        const FIRST_TO_SECOND_GAP = 150;   // 第一根到第二根的額外距離
 
         // 遊戲狀態
         let gameActive = false;
@@ -179,7 +178,7 @@
             bird.vy = 0;
             pipes = [];
             score = 0;
-            frameCounter = -30;      // 延後第三根管道的生成
+            frameCounter = PIPE_SPAWN_INTERVAL - 20;   // 再過 20 幀就生成第二根
             accumulator = 0;
             jumpQueued = false;
             updateScoreDisplay();
@@ -188,12 +187,6 @@
             const firstX = getFirstPipeX();
             pipes.push({
                 x: firstX,
-                gapY: randomGapY(),
-                passed: false
-            });
-            // 第二根緊接在第一根後面
-            pipes.push({
-                x: firstX + PIPE_WIDTH + FIRST_TO_SECOND_GAP,
                 gapY: randomGapY(),
                 passed: false
             });
@@ -386,7 +379,7 @@
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
 
-                if (score === 0 && pipes.length <= 2 && bird.y === CANVAS_H / 2) {
+                if (score === 0 && pipes.length <= 1 && bird.y === CANVAS_H / 2) {
                     ctx.fillText('點擊 或 按空白鍵', CANVAS_W / 2, CANVAS_H / 2 - 30);
                     ctx.font = 'bold 28px sans-serif';
                     ctx.fillText('讓小鳥起飛', CANVAS_W / 2, CANVAS_H / 2 + 40);
@@ -485,15 +478,9 @@
             gameActive = false;
             updateScoreDisplay();
 
-            // 預覽時也放兩根
             const previewFirstX = getFirstPipeX();
             pipes.push({
                 x: previewFirstX,
-                gapY: randomGapY(),
-                passed: false
-            });
-            pipes.push({
-                x: previewFirstX + PIPE_WIDTH + FIRST_TO_SECOND_GAP,
                 gapY: randomGapY(),
                 passed: false
             });
