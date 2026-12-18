@@ -176,13 +176,13 @@
         // ---------- 管道參數 ----------
         const PIPE_WIDTH = 72;
         const PIPE_GAP = 200;
-        const PIPE_SPEED = 1.7;               // 中等速度（原本 1.4 太慢、2.6 太快）
+        const PIPE_SPEED = 1.7;
         const MIN_PIPE_TOP = 60;
         const PIPE_SPAWN_INTERVAL = 140;
-        const PIPE_INITIAL_X_OFFSET = 80;     // 後續生成管道在畫面右側外
+        const PIPE_INITIAL_X_OFFSET = 80;
 
-        // 第一根管道直接出現在畫面內偏右，不用等它從外面飄進來
-        const PIPE_START_X_IN_VIEW = CANVAS_W - 120;
+        // 第一根管道直接放在小鳥前方 200px 處，不再根據螢幕寬度飄到很遠
+        const FIRST_PIPE_DISTANCE = 200;
 
         // ---------- 遊戲狀態 ----------
         let gameActive = false;
@@ -224,13 +224,14 @@
             }
         }
 
+        // 後續生成的管道（畫面右側外）
         function getPipeInitialX() {
             return CANVAS_W + PIPE_INITIAL_X_OFFSET;
         }
 
-        // 第一根管道的位置（畫面內）
+        // 第一根管道的位置：固定在小鳥前方，跟螢幕寬度無關
         function getFirstPipeX() {
-            return CANVAS_W - 120;
+            return BIRD_X + FIRST_PIPE_DISTANCE;
         }
 
         function randomGapY() {
@@ -255,7 +256,7 @@
             updateScoreDisplay();
             gameActive = true;
 
-            // 第一根管道直接出現在畫面內，馬上就能看到
+            // 第一根管道就在小鳥前方 200px
             pipes.push({
                 x: getFirstPipeX(),
                 gapY: randomGapY(),
@@ -550,7 +551,7 @@
             gameActive = false;
             updateScoreDisplay();
 
-            // 預覽管道也直接放在畫面內
+            // 預覽管道也放在小鳥前方固定距離
             pipes.push({
                 x: getFirstPipeX(),
                 gapY: randomGapY(),
