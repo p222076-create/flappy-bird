@@ -106,12 +106,13 @@
         const JUMP_FORCE = -6.2;
         const BIRD_MAX_FALL_SPEED = 7;
 
-        // 管道參數（間距收緊）
+        // 管道參數
         const PIPE_WIDTH = 72;
         const PIPE_GAP = 200;
         const PIPE_SPEED = 1.7;
         const MIN_PIPE_TOP = 60;
-        const PIPE_SPACING = 170;          // 從 220 收緊到 170
+        const PIPE_SPACING = 170;
+        const MAX_GAP_DELTA = 140;       // 相鄰管道缺口中心最大高度差
 
         // 遊戲狀態
         let gameActive = false;
@@ -151,11 +152,19 @@
             }
         }
 
-        function randomGapY() {
+        // 根據前一根的 gapY 生成新的缺口位置，限制高度差
+        function randomGapY(prevGapY) {
             const minGapY = MIN_PIPE_TOP + PIPE_GAP / 2 + 10;
             const maxGapY = CANVAS_H - PIPE_GAP / 2 - 70;
-            if (minGapY >= maxGapY) return (minGapY + maxGapY) / 2;
-            return Math.random() * (maxGapY - minGapY) + minGapY;
+
+            if (prevGapY === undefined || prevGapY === null) {
+                return Math.random() * (maxGapY - minGapY) + minGapY;
+            }
+
+            const low = Math.max(minGapY, prevGapY - MAX_GAP_DELTA);
+            const high = Math.min(maxGapY, prevGapY + MAX_GAP_DELTA);
+            if (low >= high) return (low + high) / 2;
+            return Math.random() * (high - low) + low;
         }
 
         function updateScoreDisplay() {
@@ -172,10 +181,9 @@
             updateScoreDisplay();
             gameActive = true;
 
-            // 第一根管道：小鳥前方一個固定間距
             pipes.push({
                 x: BIRD_X + PIPE_SPACING,
-                gapY: randomGapY(),
+                gapY: randomGapY(null),
                 passed: false
             });
         }
@@ -230,12 +238,12 @@
                 if (pipe.x + PIPE_WIDTH < 0) pipes.splice(i, 1);
             }
 
-            // 生成新管道：當最後一根離小鳥前方小於 PIPE_SPACING 時，補一根在它後面
-            if (pipes.length === 0 || pipes[pipes.length - 1].x < BIRD_X + PIPE_SPACING) {
-                const lastX = pipes.length > 0 ? pipes[pipes.length - 1].x : BIRD_X;
+            // 生成新管道：固定在畫面右側外，缺口位置參考最後一根
+            if (pipes.length === 0 || pipes[pipes.length - 1].x < CANVAS_W - PIPE_SPACING) {
+                const lastPipe = pipes.length > 0 ? pipes[pipes.length - 1] : null;
                 pipes.push({
-                    x: lastX + PIPE_SPACING,
-                    gapY: randomGapY(),
+                    x: CANVAS_W + PIPE_WIDTH,
+                    gapY: randomGapY(lastPipe ? lastPipe.gapY : null),
                     passed: false
                 });
             }
@@ -466,10 +474,9 @@
             gameActive = false;
             updateScoreDisplay();
 
-            // 預覽第一根管道
             pipes.push({
                 x: BIRD_X + PIPE_SPACING,
-                gapY: randomGapY(),
+                gapY: randomGapY(null),
                 passed: false
             });
 
