@@ -99,19 +99,19 @@
             if (bird.y < BIRD_RADIUS) bird.y = CANVAS_H / 2;
         }
 
-        // 小鳥參數
+        // 小鳥參數（下落變慢）
         const BIRD_RADIUS = 16;
         const BIRD_X = 140;
-        const GRAVITY = 0.42; // 從 0.48 降到 0.42，下落加速度減緩
-        const BIRD_MAX_FALL_SPEED = 5.5; // 從 7 降到 5.5，限制最大墜落速度
-        const BIRD_MAX_FALL_SPEED = 7;
+        const GRAVITY = 0.42;            // 從 0.48 降到 0.42
+        const JUMP_FORCE = -6.2;
+        const BIRD_MAX_FALL_SPEED = 5.5; // 從 7 降到 5.5
 
-        // 管道參數（間距收緊）
+        // 管道參數（維持不變）
         const PIPE_WIDTH = 72;
         const PIPE_GAP = 200;
         const PIPE_SPEED = 1.7;
         const MIN_PIPE_TOP = 60;
-        const PIPE_SPACING = 170;          // 從 220 收緊到 170
+        const PIPE_SPACING = 170;
 
         // 遊戲狀態
         let gameActive = false;
@@ -172,7 +172,6 @@
             updateScoreDisplay();
             gameActive = true;
 
-            // 第一根管道：小鳥前方一個固定間距
             pipes.push({
                 x: BIRD_X + PIPE_SPACING,
                 gapY: randomGapY(),
@@ -215,7 +214,6 @@
             if (bird.vy > BIRD_MAX_FALL_SPEED) bird.vy = BIRD_MAX_FALL_SPEED;
             bird.y += bird.vy;
 
-            // 管道移動 & 計分 & 移除
             for (let i = pipes.length - 1; i >= 0; i--) {
                 const pipe = pipes[i];
                 pipe.x -= PIPE_SPEED;
@@ -230,7 +228,6 @@
                 if (pipe.x + PIPE_WIDTH < 0) pipes.splice(i, 1);
             }
 
-            // 生成新管道：當最後一根離小鳥前方小於 PIPE_SPACING 時，補一根在它後面
             if (pipes.length === 0 || pipes[pipes.length - 1].x < BIRD_X + PIPE_SPACING) {
                 const lastX = pipes.length > 0 ? pipes[pipes.length - 1].x : BIRD_X;
                 pipes.push({
@@ -466,7 +463,6 @@
             gameActive = false;
             updateScoreDisplay();
 
-            // 預覽第一根管道
             pipes.push({
                 x: BIRD_X + PIPE_SPACING,
                 gapY: randomGapY(),
